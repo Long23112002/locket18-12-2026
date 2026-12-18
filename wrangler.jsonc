@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "locket-self-hosted",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-18",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/locket-local.conf", "/locket.conf", "/scripts/locket-post.js", "/scripts/locket-rc.js"]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "IMAGES_KV",
+      "id": "1a305b569c724592a58439d366010262"
+    }
+  ],
+  "vars": {
+    "GEMINI_MODEL": "gemini-3.5-flash-lite"
+  }
+}
+
