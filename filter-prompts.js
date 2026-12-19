@@ -118,6 +118,40 @@ const EXACT_PROMPTS = {
   khung_new_youtube_vid:
     "Keep the exact photo from image 0 and overlay a clean YouTube video player UI with red progress bar at the bottom, play/pause and fullscreen icons.",
 
+  // --- New Trend TikTok AI ---
+  ai_trend_ghibli:
+    "Transform the photo from image 0 into a lush hand-painted Studio Ghibli anime film frame, preserving the exact person, face, hairstyle, pose and setting, with soft warm sunlight, painterly brush textures and dreamy Miyazaki atmosphere.",
+  ai_trend_clay_3d:
+    "Transform the person and scene from image 0 into a cute tactile handmade stop-motion 3D clay figurine world, keeping their exact likeness, hairstyle and outfit, soft studio lighting and matte clay texture.",
+  ai_trend_chibi_blindbox:
+    "Transform the person from image 0 into an adorable Pop Mart style glossy vinyl chibi blind-box collectible toy figure standing on a pastel display stand, preserving their exact hairstyle, outfit and cute expression, soft studio macro photography.",
+  ai_trend_ps2_retro:
+    "Transform the person and scene from image 0 into a nostalgic early-2000s PlayStation 2 video game character render with subtle low-poly charm, retro CRT lighting and authentic 2002 console game aesthetic, keeping their exact likeness and outfit.",
+  ai_trend_snoopy_comic:
+    "Transform the person and scene from image 0 into a charming classic hand-inked vintage newspaper comic strip illustration with clean black outlines, warm pastel watercolor fills and cozy retro comic vibe.",
+
+  // --- New AI Filters ---
+  ai_filter_anime_90s:
+    "Transform the photo from image 0 into a nostalgic 1990s Japanese cel-shaded anime movie still with soft halation glow, expressive anime eyes, warm film grain and cinematic lighting, keeping their exact likeness, hair and outfit.",
+  ai_filter_cyberpunk:
+    "Keep the exact person and face from image 0. Re-light the scene in dramatic futuristic cyberpunk neon pink, electric cyan and violet city night lighting with subtle holographic bokeh and cinematic rain reflections.",
+  ai_filter_oil_painting:
+    "Transform the photo from image 0 into a museum-quality classical oil painting on textured canvas with rich impasto brushstrokes, warm Renaissance dramatic lighting, preserving the person's exact face and pose.",
+  ai_filter_watercolor:
+    "Transform the photo from image 0 into a delicate dreamy pastel watercolor illustration on textured cold-press paper with soft bleeding color washes and gentle poetic light, preserving their exact likeness.",
+  ai_filter_korean_snow:
+    "Keep the exact person and face from image 0. Place them in a romantic Korean winter drama scene with gentle falling snowflakes, soft cold pastel blue-white lighting, rosy cheeks and cinematic shallow depth of field.",
+  ai_filter_golden_cinema:
+    "Keep the exact person and face from image 0. Bathe the entire photo in breathtaking warm cinematic golden-hour sunset sunlight with natural warm lens flare, soft film grain and rich Kodak Vision3 movie color grading.",
+  ai_filter_y2k_flash:
+    "Keep the exact person and face from image 0. Apply authentic 2000s Y2K disposable flash photography lighting with glossy highlights, cool retro contrast, subtle star sparkles and nostalgic film grain.",
+  ai_filter_dark_gothic:
+    "Keep the exact person and face from image 0. Transform the atmosphere into a moody high-fashion dark aesthetic portrait with dramatic chiaroscuro rim lighting, deep shadows, silver-blue tones and editorial magazine polish.",
+  ai_filter_dreamy_angel:
+    "Keep the exact person and face from image 0. Surround them with a soft ethereal heavenly glow, delicate translucent white angel wings behind their shoulders, warm pearlescent bokeh and dreamy pastel clouds.",
+  ai_filter_sketch_pencil:
+    "Transform the photo from image 0 into a highly detailed fine-art graphite pencil sketch on warm cream sketchbook paper with expressive cross-hatching shading, keeping the person's exact likeness and expression.",
+
   // --- Kawaii / Special Trend Overlays ---
   wanted_breaking_news:
     "Keep the exact photo from image 0 and add a realistic TV Breaking News broadcast graphic overlay with a bold red 'BREAKING NEWS' lower-third banner and live badge in the top corner.",
