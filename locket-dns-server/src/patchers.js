@@ -96,7 +96,7 @@ export function patchBadge(bodyText, reqUrl, selfNick = "", authHeader = "") {
         return;
       }
 
-      const nodeUid = String(node.uid || node.localId || node.user_uid || "").trim();
+      const nodeUid = String(node.uid || node.localId || node.user_uid || node.id || "").trim();
       const isCallerUid = Boolean(callerUid && nodeUid && nodeUid === callerUid);
 
       if ("username" in node) {

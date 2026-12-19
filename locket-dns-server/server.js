@@ -218,7 +218,22 @@ async function handleHijackedLocketRequest(req, res, host) {
     });
   }
 
-  // 6. Locket_Badge
+  // 6. Locket_Badge (+ changeProfileInfo Gold badge toggle)
+  if (host === "api.locketcamera.com" && urlPath.includes("changeProfileInfo")) {
+    const reqStr = reqBody ? reqBody.toString("utf8") : "";
+    if (reqStr.includes("locket_gold") && !reqStr.includes("first_name") && !reqStr.includes("username")) {
+      const okBody = JSON.stringify({
+        result: { status: 200, badge: "locket_gold", data: { badge: "locket_gold" } },
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(okBody);
+      return;
+    }
+    return proxyToRealOrigin(req, res, host, reqBody, {
+      transformBody: (txt) => patchBadge(txt, req.url, SELF_NICK, req.headers.authorization || ""),
+    });
+  }
+
   if (
     host === "api.locketcamera.com" &&
     (urlPath.includes("fetchUserV2") || urlPath.includes("getAccountInfo") || urlPath.includes("getLatestMomentV2"))
