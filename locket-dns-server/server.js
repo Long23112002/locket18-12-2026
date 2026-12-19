@@ -225,7 +225,7 @@ async function handleHijackedLocketRequest(req, res, host) {
     (urlPath.includes("fetchUserV2") || urlPath.includes("getAccountInfo") || urlPath.includes("getLatestMomentV2"))
   ) {
     return proxyToRealOrigin(req, res, host, reqBody, {
-      transformBody: (txt) => patchBadge(txt, req.url, SELF_NICK),
+      transformBody: (txt) => patchBadge(txt, req.url, SELF_NICK, req.headers.authorization || ""),
     });
   }
 

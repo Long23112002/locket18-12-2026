@@ -64,11 +64,30 @@ export function patchGold(bodyText, { purchaseDate, expiresDate }) {
   }
 }
 
-export function patchBadge(bodyText, reqUrl, selfNick = "") {
+function extractUidFromAuthHeader(authHeader = "") {
+  try {
+    const token = String(authHeader || "").replace(/^Bearer\s+/i, "").trim();
+    const parts = token.split(".");
+    if (parts.length < 2) return "";
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = Buffer.from(b64, "base64").toString("utf8");
+    const payload = JSON.parse(json);
+    return String(payload.user_id || payload.sub || "").trim();
+  } catch (e) {
+    return "";
+  }
+}
+
+export function patchBadge(bodyText, reqUrl, selfNick = "", authHeader = "") {
   try {
     const obj = JSON.parse(bodyText);
     const isSelfReq = String(reqUrl || "").includes("getAccountInfo");
-    const nick = String(selfNick || "").replace(/^@+/, "").trim().toLowerCase();
+    const callerUid = extractUidFromAuthHeader(authHeader);
+    const nickList = String(selfNick || "")
+      .split(",")
+      .map((s) => s.replace(/^@+/, "").trim().toLowerCase())
+      .filter(Boolean);
+    const matchAll = nickList.includes("*");
 
     function applyBadge(node) {
       if (!node || typeof node !== "object") return;
@@ -76,17 +95,23 @@ export function patchBadge(bodyText, reqUrl, selfNick = "") {
         node.forEach(applyBadge);
         return;
       }
+
+      const nodeUid = String(node.uid || node.localId || node.user_uid || "").trim();
+      const isCallerUid = Boolean(callerUid && nodeUid && nodeUid === callerUid);
+
       if ("username" in node) {
         const username = String(node.username || "").replace(/^@+/, "").trim().toLowerCase();
-        if ((nick && username === nick) || (isSelfReq && !nick)) {
+        if (matchAll || isCallerUid || (username && nickList.includes(username)) || (isSelfReq && !nickList.length)) {
           node.badge = "locket_gold";
         }
-      } else if (isSelfReq && !nick && ("uid" in node || "badge" in node)) {
+      } else if (isCallerUid || (isSelfReq && ("uid" in node || "badge" in node || "localId" in node))) {
         node.badge = "locket_gold";
       }
+
       if (node.result && typeof node.result === "object") applyBadge(node.result);
       if (node.data && typeof node.data === "object") applyBadge(node.data);
       if (node.user && typeof node.user === "object") applyBadge(node.user);
+      if (Array.isArray(node.users)) applyBadge(node.users);
     }
 
     applyBadge(obj);
