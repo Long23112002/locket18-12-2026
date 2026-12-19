@@ -1,5 +1,5 @@
 const EXPIRES_DATE = "2099-12-31T23:59:59Z";
-const PURCHASE_DATE = "2025-01-01T00:00:00Z";
+const PURCHASE_DATE = "2001-09-08T00:00:00Z";
 const PRODUCT_ID = "locket_1600_1y";
 
 const ENTITLEMENT_KEYS = [
@@ -25,6 +25,8 @@ const SUBSCRIPTION_KEYS = [
   try {
     const obj = JSON.parse(body);
     const sub = obj.subscriber || {};
+    sub.original_purchase_date = PURCHASE_DATE;
+    sub.first_seen = PURCHASE_DATE;
     sub.entitlements = sub.entitlements || {};
     sub.subscriptions = sub.subscriptions || {};
 

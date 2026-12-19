@@ -1,6 +1,6 @@
-const RC_URL = "__BASE_URL__/raw-rc.json?v=5";
-const CACHE_KEY = "locket_rc_cache_v4";
-const TS_KEY = "locket_rc_ts_v4";
+const RC_URL = "__BASE_URL__/api/raw-rc.json?v=11";
+const CACHE_KEY = "locket_rc_cache_v11";
+const TS_KEY = "locket_rc_ts_v11";
 const CACHE_TTL_MS = 43200000;
 
 (function () {
@@ -46,6 +46,7 @@ const CACHE_TTL_MS = 43200000;
         if (k === "feature_gates" || k === "camera") deepMergeJsonKey(k);
         else orig.entries[k] = pe[k];
       }
+      delete orig.entries.feature_discovery_popup_config;
       $done({ body: JSON.stringify(orig) });
       return true;
     } catch (e) {

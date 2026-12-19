@@ -1,3 +1,13 @@
+import { buildFilterPrompt } from "./filter-prompts.js";
+import {
+  classifyFilterMode,
+  composeColorPreset,
+  composeDualCam,
+  composePhotobooth4Cut,
+  composeSingleFrame,
+  resetPhotoboothSession,
+} from "./frame-compositor.js";
+
 const FALLBACK_CAPTIONS = [
   "Chill cùng khoảnh khắc này ✨",
   "Một ngày thật đẹp 🌤️",
@@ -22,6 +32,45 @@ function jsonResponse(data, status = 200) {
       "Cache-Control": "no-store",
     },
   });
+}
+
+function utcDateKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function recordUsageStat(env, { kind, filterId, model, elapsedMs, neurons = 0 }) {
+  if (!env.IMAGES_KV) return;
+  try {
+    const key = `stats:daily:${utcDateKey()}`;
+    const cur = (await env.IMAGES_KV.get(key, { type: "json" })) || {
+      date: utcDateKey(),
+      ai_calls: 0,
+      ai_neurons_est: 0,
+      frame_calls: 0,
+      color_calls: 0,
+      recent: [],
+    };
+    if (kind === "ai") {
+      cur.ai_calls += 1;
+      cur.ai_neurons_est += neurons;
+    } else if (kind === "color_preset") {
+      cur.color_calls += 1;
+    } else {
+      cur.frame_calls += 1;
+    }
+    cur.recent = [
+      {
+        ts: new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(11, 19),
+        kind,
+        filterId: String(filterId || "").slice(0, 40),
+        model: model || "images",
+        neurons,
+        ms: elapsedMs || 0,
+      },
+      ...(Array.isArray(cur.recent) ? cur.recent : []),
+    ].slice(0, 15);
+    await env.IMAGES_KV.put(key, JSON.stringify(cur), { expirationTtl: 172800 });
+  } catch (e) {}
 }
 
 function pickRandom(list) {
@@ -106,16 +155,97 @@ export default {
         mode: "cloudflare-worker",
         geminiConfigured: Boolean(env.GEMINI_API_KEY),
         workersAiConfigured: Boolean(env.AI),
+        imagesBindingConfigured: Boolean(env.IMAGES),
+        aiImageModel: env.AI_IMAGE_MODEL || "@cf/black-forest-labs/flux-2-klein-9b",
       });
     }
 
-    if (request.method === "GET" && urlPath.startsWith("/generated/")) {
+    if ((request.method === "GET" || request.method === "HEAD") && urlPath.startsWith("/frame-icon/")) {
+      const cached = await caches.default.match(request);
+      if (cached) return cached;
+      const rawName = urlPath.slice("/frame-icon/".length).replace(/\.png$/i, "").replace(/[^a-zA-Z0-9_-]/g, "");
+      if (rawName && env.IMAGES_KV) {
+        const buf = await env.IMAGES_KV.get(`frame_png:${rawName}`, { type: "arrayBuffer" });
+        if (buf) {
+          let outBuf = buf;
+          if (env.IMAGES && request.method === "GET") {
+            try {
+              const resized = await env.IMAGES.input(new Response(buf).body)
+                .transform({ width: 240, height: 240, fit: "contain" })
+                .output({ format: "image/png" });
+              outBuf = await resized.response().arrayBuffer();
+            } catch (e) {}
+          }
+          const resp = new Response(request.method === "HEAD" ? null : outBuf, {
+            status: 200,
+            headers: {
+              "Content-Type": "image/png",
+              "Cache-Control": "public, max-age=604800",
+              "Access-Control-Allow-Origin": "*",
+            },
+          });
+          if (request.method === "GET") await caches.default.put(request, resp.clone());
+          return resp;
+        }
+      }
+      return new Response("Not Found", { status: 404 });
+    }
+
+    if (request.method === "GET" && urlPath === "/api/raw-rc.json") {
+      if (env.IMAGES_KV) {
+        const kvRc = await env.IMAGES_KV.get("static:raw-rc.json");
+        if (kvRc) {
+          return new Response(kvRc, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              "Cache-Control": "no-store",
+              "Access-Control-Allow-Origin": "*",
+            },
+          });
+        }
+      }
+      return env.ASSETS.fetch(new Request(new URL("/raw-rc.json", url.origin).toString(), request));
+    }
+
+    if (request.method === "GET" && urlPath === "/scripts/locket-rc.js") {
+      if (env.IMAGES_KV) {
+        const kvJs = await env.IMAGES_KV.get("static:locket-rc.js");
+        if (kvJs) {
+          return new Response(kvJs.replace(/__BASE_URL__/g, baseUrl), {
+            status: 200,
+            headers: {
+              "Content-Type": "application/javascript; charset=utf-8",
+              "Cache-Control": "no-store",
+              "Access-Control-Allow-Origin": "*",
+            },
+          });
+        }
+      }
+    }
+
+    if (request.method === "GET" && (urlPath === "/scripts/locket-gold.js" || urlPath === "/api/locket-gold.js")) {
+      if (env.IMAGES_KV) {
+        const kvGold = await env.IMAGES_KV.get("static:locket-gold.js");
+        if (kvGold) {
+          return new Response(kvGold, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/javascript; charset=utf-8",
+              "Cache-Control": "no-store",
+              "Access-Control-Allow-Origin": "*",
+            },
+          });
+        }
+      }
+    }
+
+    if ((request.method === "GET" || request.method === "HEAD") && urlPath.startsWith("/generated/")) {
       const key = urlPath.slice("/generated/".length);
       if (env.IMAGES_KV && key) {
         const buf = await env.IMAGES_KV.get(key, { type: "arrayBuffer" });
-        console.log("GET generated kv key=", key, "hit=", Boolean(buf));
         if (buf) {
-          return new Response(buf, {
+          return new Response(request.method === "HEAD" ? null : buf, {
             status: 200,
             headers: {
               "Content-Type": key.endsWith(".png") ? "image/png" : "image/jpeg",
@@ -127,7 +257,6 @@ export default {
       }
       const cached = await caches.default.match(request);
       if (cached) return cached;
-      console.log("GET generated miss key=", key);
       return new Response("Not Found", { status: 404 });
     }
 
@@ -163,37 +292,149 @@ export default {
       if (urlPath === "/generateFilteredImage") {
         const t0 = Date.now();
         const imgUrl = bodyData.image_url || bodyData.imageUrl || null;
-        const prompt = String(bodyData.prompt || bodyData.filter_id || "aesthetic cinematic photo filter").trim();
-        console.log("generateFilteredImage topKeys=", Object.keys(json || {}), "filter=", bodyData.filter_id, "type=", bodyData.filter_type, "hasUrl=", Boolean(imgUrl));
+        const imgBase64 = bodyData.image || bodyData.image_base64 || bodyData.imageData || null;
+        const filterId = bodyData.filter_id || bodyData.filterId || "";
+        const rawPrompt = String(bodyData.prompt || filterId || "aesthetic cinematic photo filter").trim();
+        const mode = classifyFilterMode(filterId, rawPrompt);
+        const primaryModel = env.AI_IMAGE_MODEL || "@cf/black-forest-labs/flux-2-klein-9b";
+        const imgSize = String(env.AI_IMAGE_SIZE || "768");
+        const sessionScope = request.headers.get("cf-connecting-ip") || "solo";
 
-        if (env.AI && imgUrl) {
-          try {
+        console.log(
+          JSON.stringify({
+            event: "generateFilteredImage_start",
+            mode,
+            filterId,
+            rawPrompt: rawPrompt.slice(0, 80),
+            hasUrl: Boolean(imgUrl),
+            hasBase64: Boolean(imgBase64),
+          })
+        );
+
+        const loadSourceBytes = async () => {
+          if (imgUrl) {
             const srcResp = await fetch(imgUrl);
-            if (srcResp.ok) {
-              const imgBlob = await srcResp.blob();
-              const form = new FormData();
-              form.append("prompt", `Apply this photo style/filter to the input image while preserving the person and composition: ${prompt}`);
-              form.append("input_image_0", imgBlob, "input.jpg");
-              form.append("image", imgBlob, "input.jpg");
-              form.append("width", "768");
-              form.append("height", "768");
+            if (!srcResp.ok) return null;
+            const ct = srcResp.headers.get("content-type") || "image/jpeg";
+            const srcBuf = new Uint8Array(await srcResp.arrayBuffer());
+            return { bytes: srcBuf, contentType: ct };
+          }
+          if (imgBase64) {
+            const cleaned = String(imgBase64).replace(/^data:image\/\w+;base64,/, "");
+            const bin = atob(cleaned);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return { bytes, contentType: "image/jpeg" };
+          }
+          return null;
+        };
 
-              const formResponse = new Response(form);
-              const formContentType = formResponse.headers.get("content-type") || "multipart/form-data";
-              const formBuf = await formResponse.arrayBuffer();
-              const aiOutput = await Promise.race([
-                env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", {
-                  multipart: {
-                    body: new Response(formBuf).body,
-                    contentType: formContentType,
-                    headers: {
-                      "content-type": formContentType,
-                      "Content-Type": formContentType,
+        // 1. Real photo compositing for Photobooth 4-cut, Dual Cam & Photo Frames (NO AI face hallucination!)
+        if (mode !== "ai" && env.IMAGES && (imgUrl || imgBase64)) {
+          try {
+            const src = await loadSourceBytes();
+            if (src) {
+              const effId = filterId || rawPrompt;
+              let outBytes;
+              if (mode === "photobooth_4cut") {
+                outBytes = await composePhotobooth4Cut(env, src.bytes, effId, sessionScope);
+              } else if (mode === "dual_cam") {
+                await resetPhotoboothSession(env, sessionScope);
+                outBytes = await composeDualCam(env, src.bytes, effId, sessionScope);
+              } else if (mode === "color_preset") {
+                await resetPhotoboothSession(env, sessionScope);
+                outBytes = await composeColorPreset(env, src.bytes, effId);
+              } else {
+                await resetPhotoboothSession(env, sessionScope);
+                outBytes = await composeSingleFrame(env, src.bytes, effId);
+              }
+
+              const key = `${crypto.randomUUID()}.jpg`;
+              const outUrl = `${baseUrl}/generated/${key}`;
+              if (env.IMAGES_KV) {
+                await env.IMAGES_KV.put(key, outBytes, { expirationTtl: 86400 });
+              }
+              await recordUsageStat(env, {
+                kind: mode,
+                filterId: effId,
+                model: "cf-images",
+                elapsedMs: Date.now() - t0,
+                neurons: 0,
+              });
+              console.log(
+                JSON.stringify({
+                  event: "generateFilteredImage_composed",
+                  mode,
+                  filterId: effId,
+                  elapsedMs: Date.now() - t0,
+                  outUrl,
+                  bytes: outBytes.byteLength,
+                })
+              );
+              return buildFilteredImageResponse(outUrl);
+            }
+          } catch (compErr) {
+            console.error(
+              JSON.stringify({
+                event: "compositor_error",
+                mode,
+                error: compErr && compErr.message ? compErr.message : String(compErr),
+              })
+            );
+          }
+        }
+
+        // 2. AI Image Editing (Cloudflare Workers AI FLUX.2) for real AI filters (stk_*, disco, celeb, custom)
+        const aiPrompt = buildFilterPrompt(rawPrompt, filterId);
+        if (env.AI && (imgUrl || imgBase64)) {
+          try {
+            const src = await loadSourceBytes();
+            const imgBlob = src ? new Blob([src.bytes], { type: src.contentType }) : null;
+
+            if (imgBlob) {
+              const runFluxModel = async (modelName, timeoutMs) => {
+                const form = new FormData();
+                form.append("prompt", aiPrompt);
+                form.append("input_image_0", imgBlob, "input.jpg");
+                form.append("width", imgSize);
+                form.append("height", imgSize);
+
+                const formResponse = new Response(form);
+                const formContentType = formResponse.headers.get("content-type") || "multipart/form-data";
+                const formBuf = await formResponse.arrayBuffer();
+
+                return Promise.race([
+                  env.AI.run(modelName, {
+                    multipart: {
+                      body: new Response(formBuf).body,
+                      contentType: formContentType,
                     },
-                  },
-                }),
-                new Promise((_, reject) => setTimeout(() => reject(new Error("AI timeout 12s")), 12000)),
-              ]);
+                  }),
+                  new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error(`AI timeout ${timeoutMs}ms`)), timeoutMs)
+                  ),
+                ]);
+              };
+
+              let usedModel = primaryModel;
+              let aiOutput;
+              try {
+                aiOutput = await runFluxModel(primaryModel, 25000);
+              } catch (primaryErr) {
+                console.error(
+                  JSON.stringify({
+                    event: "workers_ai_primary_error",
+                    model: primaryModel,
+                    error: primaryErr && primaryErr.message ? primaryErr.message : String(primaryErr),
+                  })
+                );
+                if (primaryModel !== "@cf/black-forest-labs/flux-2-klein-4b") {
+                  usedModel = "@cf/black-forest-labs/flux-2-klein-4b";
+                  aiOutput = await runFluxModel(usedModel, 15000);
+                } else {
+                  throw primaryErr;
+                }
+              }
 
               let outBytes;
               let contentType = "image/jpeg";
@@ -217,12 +458,33 @@ export default {
               if (env.IMAGES_KV) {
                 await env.IMAGES_KV.put(key, outBytes, { expirationTtl: 86400 });
               }
-              console.log("Workers AI flux-2-klein-4b done in", Date.now() - t0, "ms ->", outUrl);
+              const estNeurons = usedModel.includes("9b") ? 150 : 80;
+              await recordUsageStat(env, {
+                kind: "ai",
+                filterId: filterId || rawPrompt,
+                model: usedModel.split("/").pop(),
+                elapsedMs: Date.now() - t0,
+                neurons: estNeurons,
+              });
+              console.log(
+                JSON.stringify({
+                  event: "generateFilteredImage_done",
+                  model: usedModel,
+                  elapsedMs: Date.now() - t0,
+                  outUrl,
+                  bytes: outBytes ? outBytes.byteLength || outBytes.length : 0,
+                })
+              );
 
               return buildFilteredImageResponse(outUrl);
             }
           } catch (err) {
-            console.error("Workers AI error:", err && err.message ? err.message : err);
+            console.error(
+              JSON.stringify({
+                event: "workers_ai_error",
+                error: err && err.message ? err.message : String(err),
+              })
+            );
           }
         }
 
@@ -244,7 +506,9 @@ export default {
     }
 
     if (assetPath.endsWith(".conf") || assetPath.endsWith(".js")) {
-      const text = (await assetResp.text()).replace(/__BASE_URL__/g, baseUrl);
+      const text = (await assetResp.text())
+        .replace(/__BASE_URL__/g, baseUrl)
+        .replace(/\/scripts\/locket-gold\.js\?v=\d+/g, "/api/locket-gold.js?v=4");
       const headers = new Headers(assetResp.headers);
       headers.set("Content-Type", assetPath.endsWith(".js") ? "application/javascript; charset=utf-8" : "text/plain; charset=utf-8");
       headers.set("Cache-Control", "no-store");

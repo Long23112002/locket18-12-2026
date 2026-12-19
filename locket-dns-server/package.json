@@ -1,0 +1,14 @@
+{
+  "name": "locket-dns-server",
+  "version": "1.0.0",
+  "description": "Self-hosted Locket Gold DNS (DoH) + HTTPS MITM Server (no Shadowrocket app required)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "init-certs": "node -e \"import('./src/certs.js').then(m => m.ensureRootCA())\""
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

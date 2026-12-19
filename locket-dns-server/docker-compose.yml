@@ -1,0 +1,14 @@
+services:
+  locket-dns:
+    build: .
+    container_name: locket-dns-server
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "80:80"
+      - "443:443"
+      # Bỏ comment dòng dưới nếu bật ENABLE_UDP_DNS=true
+      # - "53:53/udp"
+    volumes:
+      - ./certs:/app/certs

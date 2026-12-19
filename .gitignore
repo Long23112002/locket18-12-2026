@@ -4,3 +4,5 @@ logs/
 .env
 .env.*
 .dev.vars
+locket/
+
