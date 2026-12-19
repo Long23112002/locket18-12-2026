@@ -9,7 +9,6 @@ import zlib from "node:zlib";
 import { ensureRootCA, getOrCreateLeafCert, createSniCallback } from "./src/certs.js";
 import { HIJACK_DOMAINS, resolveDnsWireQuery, resolveRealUpstreamIp } from "./src/dns.js";
 import { clearRcCache, handleRcrt, patchBadge, patchGold, patchRemoteConfig } from "./src/patchers.js";
-import { buildInstallHtml, buildMobileConfig } from "./src/mobileconfig.js";
 import { buildInstallHtml, buildMobileConfig, buildPasswordHtml } from "./src/mobileconfig.js";
 
 // Load .env if present (zero dependencies)
