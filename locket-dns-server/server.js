@@ -32,7 +32,7 @@ const DNS_HOST = process.env.DNS_HOST || PUBLIC_IP;
 const WORKER_BASE_URL = (process.env.WORKER_BASE_URL || "https://locket-self-hosted.longjava2024.workers.dev").replace(/\/+$/, "");
 const GOLD_PURCHASE_DATE = process.env.GOLD_PURCHASE_DATE || "2001-09-08T00:00:00Z";
 const GOLD_EXPIRES_DATE = process.env.GOLD_EXPIRES_DATE || "2099-12-31T23:59:59Z";
-const SELF_NICK = process.env.SELF_NICK || "";
+const SELF_NICK = process.env.SELF_NICK || "longnh2311";
 const HTTP_PORT = Number(process.env.HTTP_PORT || 80);
 const HTTPS_PORT = Number(process.env.HTTPS_PORT || 443);
 const ENABLE_UDP_DNS = String(process.env.ENABLE_UDP_DNS || "false").toLowerCase() === "true";
