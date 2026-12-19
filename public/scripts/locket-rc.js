@@ -1,6 +1,6 @@
-const RC_URL = "__BASE_URL__/api/raw-rc.json?v=19";
-const CACHE_KEY = "locket_rc_cache_v19";
-const TS_KEY = "locket_rc_ts_v19";
+const RC_URL = "__BASE_URL__/api/raw-rc.json?v=20";
+const CACHE_KEY = "locket_rc_cache_v20";
+const TS_KEY = "locket_rc_ts_v20";
 const CACHE_TTL_MS = 43200000;
 
 (function () {
