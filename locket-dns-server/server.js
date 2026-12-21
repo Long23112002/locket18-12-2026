@@ -186,8 +186,13 @@ async function handleHijackedLocketRequest(req, res, host) {
     return proxyToWorker(req, res, `/generate${capMatch[2]}`, reqBody);
   }
 
-  // 2. Locket_RCRT (Firebase Remote Config Realtime)
-  if (host === "firebaseremoteconfigrealtime.googleapis.com" && urlPath.includes(":streamFetchInvalidations")) {
+  // 2. Locket_RCRT (Firebase Remote Config Realtime — Locket project only)
+  const isLocketFirebaseProject = /\/projects\/(locket-4252a|641029076083)\//i.test(urlPath);
+  if (
+    host === "firebaseremoteconfigrealtime.googleapis.com" &&
+    isLocketFirebaseProject &&
+    urlPath.includes(":streamFetchInvalidations")
+  ) {
     const out = handleRcrt(reqBody.toString("utf8"));
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     res.end(out);
@@ -210,8 +215,12 @@ async function handleHijackedLocketRequest(req, res, host) {
     });
   }
 
-  // 5. Locket_RC (Firebase Remote Config Fetch)
-  if (host === "firebaseremoteconfig.googleapis.com" && urlPath.includes(":fetch")) {
+  // 5. Locket_RC (Firebase Remote Config Fetch — Locket project only)
+  if (
+    host === "firebaseremoteconfig.googleapis.com" &&
+    isLocketFirebaseProject &&
+    urlPath.includes("/namespaces/firebase:fetch")
+  ) {
     return proxyToRealOrigin(req, res, host, reqBody, {
       stripEtag: true,
       transformBody: (txt) => patchRemoteConfig(txt, WORKER_BASE_URL),
@@ -459,7 +468,11 @@ async function start() {
   });
 
   httpsServer.on("tlsClientError", (err, sock) => {
-    console.log("[tls-err]", sock?.remoteAddress || "", err?.message || err);
+    const msg = String(err?.message || err || "");
+    if (/no suitable signature algorithm|no shared cipher|unsupported protocol|version too low|unknown protocol|http request|socket hang up|ECONNRESET|client didn't return a certificate/i.test(msg)) {
+      return;
+    }
+    console.log("[tls-err]", sock?.remoteAddress || "", msg);
   });
 
   httpServer.listen(HTTP_PORT, "0.0.0.0", () => {
